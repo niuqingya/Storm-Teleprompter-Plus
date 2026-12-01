@@ -15,6 +15,16 @@
 
 基于 Flutter 开发的跨平台提词器，提供富文本稿件管理、自动滚动、离线语音跟随、分光镜镜像显示，以及局域网多设备同步。
 
+> [!IMPORTANT]
+> **版权声明与二次开发说明（macOS 双屏独立镜像提词）**
+>
+> 本仓库基于开源项目 [html5syt/Storm-Teleprompter-Plus](https://github.com/html5syt/Storm-Teleprompter-Plus)（MIT License）二次开发，其原始创意与原型来自**影视飓风**的**飓风提词器**（原项目全部版权归原作者与影视飓风所有，本仓库完整保留原 [LICENSE](LICENSE) 与署名）。
+>
+> **新增功能缘起**：在实际拍摄现场，给领导或嘉宾配提词器念稿时，外接分光镜提词屏必须左右镜像显示；但一旦开启系统镜像，操作人员自己盯着电脑主屏看反向文字控稿就会非常头大。搜了一圈市面上竟然没有直接解决这一痛点的同类免费软件，本着「我为人人，人人为我」的原则，在原版基础上新增了 **macOS 扩展屏独立水平镜像** 功能，分享出来方便广大同行老师直接使用：
+> - **主屏保持正向**：操作员正常看字控稿，不改写原有的单屏镜像设置；
+> - **外屏纯净镜像**：外接扩展屏只显示左右翻转的正文，不显示任何工具栏，不会上下颠倒；
+> - **实时同步与一致换行**：主屏上下滚动时外屏跟随实际滚动位置，保持完全相同的换行；再次点击、退出提词或拔掉外屏都会自动结束同步。
+
 > [!NOTE]
 > 本项目源自[影视飓风：AI真的好用吗？影视飓风全新工作流分享！](https://www.bilibili.com/video/BV16woRBfEsH/)中提到的**飓风提词器**，本项目将其从飞书妙搭中解耦，使其可以完全本地运行，并扩展了一些功能。你可以在 [notes/ori_code](notes/ori_code) 中查看原始代码。
 >
@@ -35,6 +45,7 @@
 - 中英混合、纯中文和纯英文 ASR 模型选择。
 - 正文字号、字体、颜色、背景、边距、阅读框位置和进度条显示设置。
 - 镜像翻转正文、阅读框和进度条，适配分光镜。
+- macOS 支持外屏镜像提词：主窗口保持正向，外屏只显示水平镜像的正文，并随主窗口同步滚动。
 - 服务端/客户端模式，可在同一局域网内同步稿件、播放状态和当前位置。
 - Windows、Android、Linux、macOS 和 iOS 原生构建工作流。
 
@@ -49,7 +60,8 @@
 
 ## 获取应用
 
-可从仓库的 [Releases](https://github.com/html5syt/Storm-Teleprompter-Plus/releases) 页面下载对应平台产物，也可按照[本地运行](#本地运行)章节从源码启动。
+- **macOS 双屏独立镜像版（本仓库）**：可从本仓库的 [Releases](https://github.com/niuqingya/Storm-Teleprompter-Plus/releases) 页面直接下载 `Storm-Teleprompter-Plus-v1.7.0-macos-universal-dual-display.zip`（支持 Apple Silicon 与 Intel Mac）。
+- **其他平台原版产物**：可从上游仓库的 [Releases](https://github.com/html5syt/Storm-Teleprompter-Plus/releases) 页面下载，也可按照[本地运行](#本地运行)章节从源码启动。
 
 ## 快速开始
 
@@ -82,6 +94,14 @@
 - **语音模式**：使用本地麦克风和已下载的 ASR 模型跟随朗读位置。
 
 播放设置中可以调整正文字号、字体、颜色、背景、边距、阅读框位置、进度显示和镜像模式。播放期间为避免定位偏移，字间距和行距只能在暂停时修改。
+
+#### macOS 双屏提词
+
+1. 连接外接显示器，在 macOS「系统设置 → 显示器」中将它设为扩展显示，而不是系统镜像。
+2. 将应用主窗口留在操作用的屏幕，开始提词，点击页面上方的显示器图标「打开外屏镜像」。控制栏隐藏时，先点击提词画面的空白区域显示它。
+3. 在主窗口上下滚动。外屏保留相同的换行和滚动位置，只左右翻转；两块屏幕比例不同时会等比缩放，可能留黑边。
+
+再次点击图标、退出提词或断开外屏即可结束同步。双屏期间主窗口临时正向显示，不会改写原有的单屏镜像设置。
 
 提词器播放页会自动进入沉浸式显示；退出后恢复普通系统状态栏和窗口状态。
 
@@ -205,6 +225,7 @@
 - Flutter `3.44.1` stable，或与 `pubspec.yaml` 约束兼容的更新版本。
 - Git。
 - Android 构建需要 JDK 17、Android SDK 和可用的 Android 设备或模拟器。
+- macOS 构建需要完整的 Xcode，仅安装 Command Line Tools 不够。
 - Windows 桌面构建需要 Visual Studio，并安装 **Desktop development with C++** 工作负载。
 
 ### 获取代码
@@ -256,6 +277,14 @@ powershell -ExecutionPolicy Bypass -File tool/flutter_build.ps1 `
 ```
 
 Android Release 签名配置和 GitHub Secrets 说明见 [Android 发布签名文档](notes/docs/android-release-signing.md)。不要提交密钥库、`android/key.properties` 或任何密码。
+
+macOS 构建：
+
+```sh
+flutter pub get
+flutter build macos --release
+open build/macos/Build/Products/Release
+```
 
 ## 自动发布
 

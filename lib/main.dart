@@ -18,6 +18,11 @@ import 'pages/home_page.dart';
 import 'services/system/app_log_service.dart';
 import 'utils/constants.dart';
 import 'widgets/common/startup_update_checker.dart';
+import 'widgets/teleprompter/external_display_view.dart';
+
+// The read-only external window runs on its own macOS Flutter engine.
+@pragma('vm:entry-point')
+Future<void> externalDisplayMain() => runExternalDisplay();
 
 /// 全局 BackendServer 实例（用于多客户端检测）
 late BackendServer globalBackendServer;

@@ -25,6 +25,9 @@ class TeleprompterTextLayer extends StatefulWidget {
   final double readingLineOffset;
   final bool autoFollow;
   final bool continuous;
+
+  /// 只渲染当前位置，滚动位置由外部视口控制。
+  final bool followsExternalViewport;
   final bool isPlaying;
   final double pixelsPerSecond;
   final double? remoteProgress;
@@ -53,6 +56,7 @@ class TeleprompterTextLayer extends StatefulWidget {
     required this.mirrorMode,
     this.autoFollow = false,
     this.continuous = false,
+    this.followsExternalViewport = false,
     this.isPlaying = false,
     this.pixelsPerSecond = 0,
     this.remoteProgress,
@@ -96,7 +100,11 @@ class TeleprompterTextLayerState extends State<TeleprompterTextLayer>
 
   /// 首帧和重连时均应用远程位置，布局完成后才读取滚动范围。
   void _syncRemoteViewport() {
-    if (!widget.continuous || widget.remoteProgress == null) return;
+    if (widget.followsExternalViewport ||
+        !widget.continuous ||
+        widget.remoteProgress == null) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.scrollController.hasClients) {
         _jumpToOffset(
@@ -111,6 +119,7 @@ class TeleprompterTextLayerState extends State<TeleprompterTextLayer>
   void _updateContinuousDriver() {
     _continuousDriver.update(
       playing:
+          !widget.followsExternalViewport &&
           widget.continuous &&
           widget.isPlaying &&
           widget.remoteProgress == null,
@@ -141,7 +150,9 @@ class TeleprompterTextLayerState extends State<TeleprompterTextLayer>
   @override
   void didUpdateWidget(TeleprompterTextLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.continuous && widget.seekRevision != oldWidget.seekRevision) {
+    if (!widget.followsExternalViewport &&
+        widget.continuous &&
+        widget.seekRevision != oldWidget.seekRevision) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && widget.scrollController.hasClients) {
           _jumpToOffset(
@@ -156,7 +167,8 @@ class TeleprompterTextLayerState extends State<TeleprompterTextLayer>
         widget.continuous != oldWidget.continuous) {
       _syncRemoteViewport();
     }
-    if (widget.continuous &&
+    if (!widget.followsExternalViewport &&
+        widget.continuous &&
         !oldWidget.continuous &&
         widget.remoteProgress == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -184,7 +196,8 @@ class TeleprompterTextLayerState extends State<TeleprompterTextLayer>
     final offsetChanged =
         widget.readingLineOffset != oldWidget.readingLineOffset;
 
-    if (!widget.continuous &&
+    if (!widget.followsExternalViewport &&
+        !widget.continuous &&
         (indexChanged ||
             offsetChanged ||
             metricsChanged ||
@@ -532,7 +545,7 @@ class TeleprompterTextLayerState extends State<TeleprompterTextLayer>
   }
 
   void _scrollToCurrentChar({bool animate = true}) {
-    if (widget.continuous) return;
+    if (widget.followsExternalViewport || widget.continuous) return;
     if (!widget.scrollController.hasClients) return;
 
     final pos = widget.scrollController.position;

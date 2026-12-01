@@ -63,10 +63,28 @@ class _TeleprompterPageState extends State<TeleprompterPage>
   int _lastAutoFollowIndex = -2;
   Timer? _remoteRetryTimer;
   final FocusNode _pageFocusNode = FocusNode(debugLabel: 'TeleprompterPage');
+  static const _externalDisplay = MethodChannel(
+    'storm_teleprompter/external_display',
+  );
+  late final bool _supportsExternalDisplay;
+  bool _externalDisplayActive = false;
+  bool _externalDisplayBusy = false;
+  bool _externalDisplayUpdateScheduled = false;
+  int _externalDisplayGeneration = 0;
+  Size _externalDisplaySourceSize = Size.zero;
+  String? _lastExternalContent;
+  Map<String, dynamic>? _lastExternalSettings;
+  Map<String, Object>? _lastExternalViewport;
 
   @override
   void initState() {
     super.initState();
+    _supportsExternalDisplay =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    if (_supportsExternalDisplay) {
+      _externalDisplay.setMethodCallHandler(_handleExternalDisplayEvent);
+      scrollController.addListener(_scheduleExternalDisplayUpdate);
+    }
     HardwareKeyboard.instance.addHandler(_handleGlobalShortcutKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _isTextInputFocused()) return;
@@ -76,10 +94,138 @@ class _TeleprompterPageState extends State<TeleprompterPage>
 
   @override
   void dispose() {
+    if (_supportsExternalDisplay) {
+      scrollController.removeListener(_scheduleExternalDisplayUpdate);
+      _externalDisplay.setMethodCallHandler(null);
+      if (_externalDisplayActive || _externalDisplayBusy) {
+        unawaited(_closeExternalDisplayQuietly());
+      }
+    }
     HardwareKeyboard.instance.removeHandler(_handleGlobalShortcutKey);
     _remoteRetryTimer?.cancel();
     _pageFocusNode.dispose();
     super.dispose();
+  }
+
+  void _resetExternalDisplaySnapshot() {
+    _lastExternalContent = null;
+    _lastExternalSettings = null;
+    _lastExternalViewport = null;
+  }
+
+  void _showExternalDisplayMessage(String text) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _handleExternalDisplayEvent(MethodCall call) async {
+    if (!mounted || call.method != 'closed') return;
+    ++_externalDisplayGeneration;
+    _resetExternalDisplaySnapshot();
+    setState(() {
+      _externalDisplayActive = false;
+      _externalDisplayBusy = false;
+    });
+    if (!_isExiting && call.arguments == 'displayUnavailable') {
+      _showExternalDisplayMessage('扩展显示器已断开或不再可用，已关闭外屏镜像。');
+    }
+  }
+
+  Future<void> _toggleExternalDisplay() async {
+    if (_externalDisplayBusy || _isExiting) return;
+    final opening = !_externalDisplayActive;
+    final generation = ++_externalDisplayGeneration;
+    setState(() => _externalDisplayBusy = true);
+    try {
+      await _externalDisplay.invokeMethod<void>(opening ? 'open' : 'close');
+      if (!mounted || generation != _externalDisplayGeneration) return;
+      _resetExternalDisplaySnapshot();
+      setState(() => _externalDisplayActive = opening);
+      if (opening) _scheduleExternalDisplayUpdate();
+    } on PlatformException catch (error) {
+      if (!mounted || generation != _externalDisplayGeneration) return;
+      _showExternalDisplayMessage(
+        error.code == 'NO_EXTERNAL_DISPLAY'
+            ? '未检测到扩展显示器。请在 macOS「显示器」设置中将外屏设为扩展显示。'
+            : '无法${opening ? '打开' : '关闭'}外屏镜像，请重试。',
+      );
+    } on MissingPluginException {
+      if (mounted && generation == _externalDisplayGeneration) {
+        _showExternalDisplayMessage('当前 macOS 版本的应用不支持外屏镜像。');
+      }
+    } finally {
+      if (mounted && generation == _externalDisplayGeneration) {
+        setState(() => _externalDisplayBusy = false);
+      }
+    }
+  }
+
+  Future<void> _closeExternalDisplayQuietly() async {
+    try {
+      await _externalDisplay.invokeMethod<void>('close');
+    } on PlatformException catch (error) {
+      debugPrint('[ExternalDisplay] close failed: ${error.code}');
+    } on MissingPluginException {
+      // No external window exists when a native bridge is absent.
+    }
+  }
+
+  // Listen to actual laid-out scroll pixels, not the playback index.
+  // Coalesce layout, index and scroll changes into a single update per frame.
+  void _scheduleExternalDisplayUpdate() {
+    if (!_externalDisplayActive || _externalDisplayUpdateScheduled) return;
+    _externalDisplayUpdateScheduled = true;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      _externalDisplayUpdateScheduled = false;
+      if (mounted && _externalDisplayActive && !_isExiting) {
+        unawaited(_sendExternalDisplayFrame());
+      }
+    });
+    binding.ensureVisualUpdate();
+  }
+
+  Future<void> _sendExternalDisplayFrame() async {
+    if (!scrollController.hasClients) return;
+    final position = scrollController.position;
+    if (!position.hasContentDimensions) return;
+    final size = _externalDisplaySourceSize;
+    if (size.isEmpty) return;
+    final settings = context.read<SettingsProvider>().mergedSettings;
+    final visualSettings = settings.toTeleprompterMap()..remove('mirrorMode');
+    final content = widget.article.content;
+    final viewport = <String, Object>{
+      'width': size.width,
+      'height': size.height,
+      'offset': position.pixels,
+      'index': context.read<TeleprompterProvider>().currentIndex,
+    };
+    final configurationChanged =
+        _lastExternalContent != content ||
+        !mapEquals(_lastExternalSettings, visualSettings);
+    if (!configurationChanged && mapEquals(_lastExternalViewport, viewport)) {
+      return;
+    }
+    _lastExternalContent = content;
+    _lastExternalSettings = visualSettings;
+    _lastExternalViewport = viewport;
+    final generation = _externalDisplayGeneration;
+    try {
+      await _externalDisplay.invokeMethod<void>('update', {
+        if (configurationChanged)
+          'configuration': {'content': content, 'settings': visualSettings},
+        'viewport': viewport,
+      });
+    } on PlatformException catch (error) {
+      if (!mounted || generation != _externalDisplayGeneration) return;
+      _resetExternalDisplaySnapshot();
+      debugPrint('[ExternalDisplay] update failed: ${error.code}');
+    } on MissingPluginException {
+      if (mounted && generation == _externalDisplayGeneration) {
+        _resetExternalDisplaySnapshot();
+      }
+    }
   }
 
   bool _handleGlobalShortcutKey(KeyEvent event) {
@@ -101,6 +247,13 @@ class _TeleprompterPageState extends State<TeleprompterPage>
     return Consumer2<TeleprompterProvider, SettingsProvider>(
       builder: (context, teleprompter, settingsProvider, _) {
         final settings = settingsProvider.mergedSettings;
+        final promptSettings = _externalDisplayActive && settings.mirrorMode
+            ? settings.copyWith(mirrorMode: false)
+            : settings;
+        if (_externalDisplayActive) {
+          _externalDisplaySourceSize = MediaQuery.sizeOf(context);
+          _scheduleExternalDisplayUpdate();
+        }
         final connection = context.watch<ConnectionProvider>();
         if (connection.isRemote) _wasRemoteClient = true;
         final remoteConnectionLost =
@@ -179,11 +332,15 @@ class _TeleprompterPageState extends State<TeleprompterPage>
                       child: Stack(
                         children: [
                           // ── 1. 文本层（占据全屏，可滚动） ──
-                          _buildTextLayer(context, teleprompter, settings),
+                          _buildTextLayer(
+                            context,
+                            teleprompter,
+                            promptSettings,
+                          ),
 
                           // ── 2. 阅读线指示器 ──
                           if (!settings.isContinuousScroll)
-                            _buildReadingLine(context, settings),
+                            _buildReadingLine(context, promptSettings),
 
                           // ── 3. 顶部进度条（全幅 + 右侧信息） ──
                           if (teleprompter.isPlaying ||
@@ -193,7 +350,7 @@ class _TeleprompterPageState extends State<TeleprompterPage>
                             _buildTopProgressBar(
                               context,
                               teleprompter,
-                              settings,
+                              promptSettings,
                             ),
 
                           // ── 4. 顶部导航栏（浮动、可隐藏） ──
@@ -592,6 +749,27 @@ class _TeleprompterPageState extends State<TeleprompterPage>
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (_supportsExternalDisplay)
+                IconButton(
+                  icon: Icon(
+                    _externalDisplayActive
+                        ? Icons.connected_tv
+                        : Icons.desktop_windows_outlined,
+                    color: _externalDisplayActive
+                        ? _primaryFromSettings(settings)
+                        : AppColors.textPrimary,
+                    size: 21,
+                  ),
+                  tooltip: _externalDisplayActive ? '关闭外屏镜像' : '打开外屏镜像',
+                  onPressed: _externalDisplayBusy
+                      ? null
+                      : _toggleExternalDisplay,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                ),
               IconButton(
                 icon: Icon(
                   teleprompter.controlsPinned
@@ -1280,11 +1458,18 @@ class _TeleprompterPageState extends State<TeleprompterPage>
 
   Future<void> _exitTeleprompter(BuildContext context) async {
     if (_isExiting) return;
+    final closeExternalDisplay = _externalDisplayActive || _externalDisplayBusy;
+    ++_externalDisplayGeneration;
     if (mounted) {
-      setState(() => _isExiting = true);
+      setState(() {
+        _isExiting = true;
+        _externalDisplayActive = false;
+        _externalDisplayBusy = false;
+      });
     } else {
       _isExiting = true;
     }
+    if (closeExternalDisplay) unawaited(_closeExternalDisplayQuietly());
     if (isFullScreen) {
       await exitFullScreen();
     }
