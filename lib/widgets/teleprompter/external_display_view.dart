@@ -6,6 +6,7 @@ import '../../models/app_settings.dart';
 import '../../models/script_character.dart';
 import '../../services/text_parser.dart';
 import '../../theme/app_colors.dart';
+import 'teleprompter_reading_area.dart';
 import 'teleprompter_text_layer.dart';
 
 const _channel = MethodChannel('storm_teleprompter/external_display');
@@ -202,25 +203,37 @@ class _ExternalDisplayViewState extends State<ExternalDisplayView> {
                   ),
                   child: MediaQuery(
                     data: MediaQuery.of(context).copyWith(size: frame.size),
-                    child: TeleprompterTextLayer(
-                      scrollController: _controller,
-                      lines: frame.lines,
-                      currentIndex: frame.index,
-                      fontSize: settings.fontSize,
-                      lineHeight: settings.lineHeight,
-                      mirrorMode: true,
-                      continuous: settings.isContinuousScroll,
-                      followsExternalViewport: true,
-                      paddingX: settings.paddingX,
-                      readingLineOffset: settings.readingLineOffset,
-                      physics: const NeverScrollableScrollPhysics(),
-                      teleprompterFontFamily: settings.teleprompterFontFamily,
-                      grayReadChars: settings.grayReadChars,
-                      textColor: settings.textColor,
-                      letterSpacing: settings.letterSpacing,
-                      highlightCurrentChar: settings.highlightCurrentChar,
-                      defaultBold: settings.defaultBold,
-                      underlineCurrentChar: settings.underlineCurrentChar,
+                    child: Stack(
+                      children: [
+                        TeleprompterTextLayer(
+                          scrollController: _controller,
+                          lines: frame.lines,
+                          currentIndex: frame.index,
+                          fontSize: settings.fontSize,
+                          lineHeight: settings.lineHeight,
+                          mirrorMode: true,
+                          continuous: settings.isContinuousScroll,
+                          followsExternalViewport: true,
+                          paddingX: settings.paddingX,
+                          readingLineOffset: settings.readingLineOffset,
+                          physics: const NeverScrollableScrollPhysics(),
+                          teleprompterFontFamily:
+                              settings.teleprompterFontFamily,
+                          grayReadChars: settings.grayReadChars,
+                          textColor: settings.textColor,
+                          letterSpacing: settings.letterSpacing,
+                          highlightCurrentChar: settings.highlightCurrentChar,
+                          defaultBold: settings.defaultBold,
+                          underlineCurrentChar: settings.underlineCurrentChar,
+                        ),
+                        if (!settings.isContinuousScroll)
+                          Positioned.fill(
+                            child: TeleprompterReadingArea(
+                              settings: settings,
+                              mirrorMode: true,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),

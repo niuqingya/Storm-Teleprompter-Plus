@@ -22,7 +22,7 @@
 >
 > **新增功能缘起**：在实际拍摄现场，给领导或嘉宾配提词器念稿时，外接分光镜提词屏必须左右镜像显示；但一旦开启系统镜像，操作人员自己盯着电脑主屏看反向文字控稿就会非常头大。搜了一圈市面上竟然没有直接解决这一痛点的同类免费软件，本着「我为人人，人人为我」的原则，在原版基础上新增了 **macOS 扩展屏独立水平镜像** 功能，分享出来方便广大同行老师直接使用：
 > - **主屏保持正向**：操作员正常看字控稿，不改写原有的单屏镜像设置；
-> - **外屏纯净镜像**：外接扩展屏只显示左右翻转的正文，不显示任何工具栏，不会上下颠倒；
+> - **外屏纯净镜像**：外接扩展屏只显示左右翻转的正文与黄色阅读区域框（`READING AREA`，便于演讲者一眼定位当前朗读行），不显示任何工具栏，不会上下颠倒；
 > - **实时同步与一致换行**：主屏上下滚动时外屏跟随实际滚动位置，保持完全相同的换行；再次点击、退出提词或拔掉外屏都会自动结束同步。
 
 > [!NOTE]
@@ -60,7 +60,7 @@
 
 ## 获取应用
 
-- **macOS 双屏独立镜像版（本仓库）**：可从本仓库的 [Releases](https://github.com/niuqingya/Storm-Teleprompter-Plus/releases) 页面直接下载 `Storm-Teleprompter-Plus-v1.7.0-macos-universal-dual-display.zip`（支持 Apple Silicon 与 Intel Mac）。
+- **macOS 双屏独立镜像版（本仓库）**：可从本仓库的 [Releases](https://github.com/niuqingya/Storm-Teleprompter-Plus/releases) 页面直接下载最新版 macOS 通用二进制安装包（支持 Apple Silicon 与 Intel Mac）。
 - **其他平台原版产物**：可从上游仓库的 [Releases](https://github.com/html5syt/Storm-Teleprompter-Plus/releases) 页面下载，也可按照[本地运行](#本地运行)章节从源码启动。
 
 ## 快速开始

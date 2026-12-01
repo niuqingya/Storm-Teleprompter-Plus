@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:storm_teleprompter_plus/models/app_settings.dart';
 import 'package:storm_teleprompter_plus/widgets/teleprompter/external_display_view.dart';
+import 'package:storm_teleprompter_plus/widgets/teleprompter/teleprompter_reading_area.dart';
 import 'package:storm_teleprompter_plus/widgets/teleprompter/teleprompter_text_layer.dart';
 
 const _sourceSize = Size(960, 540);
@@ -127,5 +128,37 @@ void main() {
     await tester.drag(layerFinder, const Offset(0, -120), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(controller.offset, 115);
+  });
+
+  testWidgets('外屏显示水平镜像的黄色阅读区域框，匀速滚动模式隐藏', (tester) async {
+    final display = ExternalDisplayState()
+      ..update(_update(offset: 0, settings: _settings));
+    addTearDown(display.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ExternalDisplayView(display: display)),
+    );
+    await tester.pumpAndSettle();
+
+    final areaFinder = find.byType(TeleprompterReadingArea);
+    expect(areaFinder, findsOneWidget);
+    expect(find.text('READING AREA'), findsOneWidget);
+
+    final mirrorTransform = tester.widget<Transform>(
+      find.descendant(of: areaFinder, matching: find.byType(Transform)).first,
+    );
+    expect(mirrorTransform.transform.entry(0, 0), -1);
+    expect(mirrorTransform.transform.entry(1, 1), 1);
+
+    display.update(
+      _update(
+        offset: 0,
+        settings: _settings.copyWith(
+          scrollMode: ScrollMode.auto,
+          autoScrollMode: AutoScrollMode.continuous,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(areaFinder, findsNothing);
   });
 }

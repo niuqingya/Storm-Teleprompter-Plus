@@ -20,6 +20,7 @@ import '../utils/constants.dart';
 import '../widgets/teleprompter/teleprompter_text_layer.dart';
 import '../widgets/teleprompter/auto_speed_picker.dart';
 import '../widgets/teleprompter/prompt_entrance.dart';
+import '../widgets/teleprompter/teleprompter_reading_area.dart';
 import '../widgets/teleprompter/teleprompter_settings_panel.dart';
 import 'settings_page.dart';
 
@@ -1547,82 +1548,11 @@ class _TeleprompterPageState extends State<TeleprompterPage>
   // ─── 阅读区域框（主体样式） ────────────────────────────
 
   /// 阅读线固定金色（与原版 fdc800 一致）
-  static const Color _readingLineGold = Color(0xFFFDC800);
-
   Widget _buildReadingLine(BuildContext context, AppSettings settings) {
-    final screenHeight = MediaQuery.of(context).size.height;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isMobile = screenWidth < LayoutConstants.compactBreakpoint;
-    final defaultRatio = isMobile
-        ? TeleprompterConstants.readingLineRatioMobile
-        : TeleprompterConstants.readingLineRatioDesktop;
-    final readingLineY =
-        screenHeight *
-        (settings.readingLineOffset > 0
-            ? settings.readingLineOffset
-            : defaultRatio);
-    // 每行实际高度 = fontSize * lineHeight（文本） + 4（Padding vertical:2 上下各2px）
-    final perLineHeight = settings.fontSize * settings.lineHeight + 4;
-    // 阅读区域高度 = 3 行（与原版一致，修正 padding 的影响）
-    final areaHeight = perLineHeight * 3 - 2; // 略减2px避免与上下行边界重叠
-    // 水平边距计算（与文本层一致）
-    final basePadding = isMobile
-        ? TeleprompterConstants.mobileHorizontalPadding
-        : TeleprompterConstants.desktopHorizontalPadding;
-    final extraPadding = screenWidth * settings.paddingX / 100;
-    final horizontalPadding = basePadding + extraPadding;
-
-    return Positioned(
-      top: readingLineY - areaHeight / 2,
-      left: horizontalPadding,
-      right: horizontalPadding,
-      child: IgnorePointer(
-        child: _mirrorPromptOverlayIfNeeded(
-          settings: settings,
-          child: SizedBox(
-            height: areaHeight,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // 金色边框（与原版 #fdc800 一致）
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: _readingLineGold.withValues(alpha: 0.9),
-                        width: settings.readingAreaBorderWidth,
-                      ),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                // "Reading Area" 标签
-                Positioned(
-                  top: -10,
-                  left: 16,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    color: AppColors.teleprompterBgFromSettings(
-                      settings.teleprompterBgColor,
-                    ),
-                    child: Text(
-                      'READING AREA',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: _readingLineGold.withValues(alpha: 0.8),
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return Positioned.fill(
+      child: TeleprompterReadingArea(
+        settings: settings,
+        mirrorMode: settings.mirrorMode,
       ),
     );
   }
